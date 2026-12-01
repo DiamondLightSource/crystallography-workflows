@@ -5,8 +5,8 @@ import matplotlib.pyplot as plt
 
 from xrpd_toolbox.fit_engine.peaks import gaussian
 
-amplitude = int("{{`{{ inputs.parameters.amplitude }}`}}")
-centre = int("{{`{{ inputs.parameters.centre }}`}}")
+amplitude = int("{{inputs.parameters.amplitude}}")
+centre = int("{{inputs.parameters.centre}}")
 
 x = np.linspace(centre-10,centre+10,100)
 y = gaussian(x, amplitude, centre, 0.5)
