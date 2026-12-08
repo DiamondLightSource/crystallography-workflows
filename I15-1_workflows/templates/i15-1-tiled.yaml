@@ -63,7 +63,7 @@ spec:
                 name: "{{`{{ workflow.parameters.tiled_secret_name }}`}}"
                 key: client-secret
         source: |
-          {{- .Files.Get "scripts/i15-1-tiled.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-tiled/i15-1-tiled.py" | nindent 10 }}
 
       podSpecPatch: |
         containers:

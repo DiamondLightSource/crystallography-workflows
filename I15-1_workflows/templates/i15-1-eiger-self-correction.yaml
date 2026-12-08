@@ -167,7 +167,7 @@ spec:
           - name: EIGER_JPEG_DPI
             value: "{{`{{workflow.parameters.jpeg-dpi}}`}}"
         source: |
-          {{- .Files.Get "scripts/i15-1-eiger-self-correction.sh" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-eiger-self-correction/i15-1-eiger-self-correction.sh" | nindent 10 }}
       outputs:
         artifacts:
           - name: eiger-correction-calibration

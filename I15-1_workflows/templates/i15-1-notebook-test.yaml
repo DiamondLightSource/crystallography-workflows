@@ -61,7 +61,7 @@ spec:
       image: docker.io/library/python:bookworm
       command: [bash]
       source: |
-        {{- .Files.Get "scripts/i15-1-notebook-test-convert-notebook.sh" | nindent 8 }}
+        {{- .Files.Get "scripts/i15-1-notebook-test/i15-1-notebook-test.sh" | nindent 8 }}
       volumeMounts:
         - name: tmp
           mountPath: /tmp

@@ -1,0 +1,53 @@
+// For format details, see https://containers.dev/implementors/json_reference/
+{
+    "name": "Crystallography Workflows",
+    "image": "ghcr.io/diamondlightsource/ubuntu-devcontainer:resolute",
+    "features": {
+        // Claude Code CLI (needs Node.js)
+        "ghcr.io/devcontainers/features/node:1": {},
+        "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+    },
+    "customizations": {
+        "vscode": {
+            "settings": {
+                // Use the image's system python for syntax checking / IntelliSense
+                "python.defaultInterpreterPath": "/usr/bin/python3",
+                // Scripts import packages (numpy, xrpd_toolbox, ...) that only exist
+                // in the workflow runtime images, so don't flag them as missing
+                "python.analysis.diagnosticSeverityOverrides": {
+                    "reportMissingImports": "none",
+                    "reportMissingModuleSource": "none"
+                }
+            },
+            "extensions": [
+                "ms-python.python",
+                "charliermarsh.ruff",
+                "timonwong.shellcheck",
+                "anthropic.claude-code"
+            ]
+        }
+    },
+    // Create the config folder for the image's bash-config feature
+    "initializeCommand": "mkdir -p ${localEnv:HOME}/.config/terminal-config",
+    "runArgs": [
+        // Make sure SELinux does not block access to the bind mounts
+        "--security-opt=label=disable"
+    ],
+    "mounts": [
+        // Mount in the user terminal config folder so it can be edited
+        {
+            "source": "${localEnv:HOME}/.config/terminal-config",
+            "target": "/user-terminal-config",
+            "type": "bind"
+        },
+        // Persist Claude Code login and settings across container rebuilds
+        {
+            "source": "claude-code-config-${devcontainerId}",
+            "target": "/root/.claude",
+            "type": "volume"
+        }
+    ],
+    "containerEnv": {
+        "CLAUDE_CONFIG_DIR": "/root/.claude"
+    }
+}

@@ -1,14 +1,10 @@
 {
-    "python.testing.unittestEnabled": false,
-    "python.analysis.nodeExecutable": "auto",
-    "python.testing.pytestEnabled": true,
     "editor.formatOnSave": true,
-    "editor.codeActionsOnSave": {
-        "source.organizeImports": "explicit"
-    },
     "files.insertFinalNewline": true,
-    "[python]": {
-        "editor.defaultFormatter": "charliermarsh.ruff",
+    "files.associations": {
+        "*.sh": "shellscript"
     },
-    "python-envs.defaultEnvManager": "ms-python.python:system",
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff"
+    }
 }

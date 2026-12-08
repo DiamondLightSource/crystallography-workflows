@@ -56,7 +56,7 @@ spec:
           - name: OMP_NUM_THREADS
             value: "1"
         source: |
-          {{- .Files.Get "scripts/i15-1-eiger-analysis.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-eiger-analysis/i15-1-eiger-analysis_main.py" | nindent 10 }}
 
 
       outputs:
@@ -100,7 +100,7 @@ spec:
           mountPath: /tmp
         command: ["python"]
         source: |
-          {{- .Files.Get "scripts/i15-1-eiger-analysis-plot-eiger-xy.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-eiger-analysis/i15-1-eiger-analysis_publish.py" | nindent 10 }}
 
       outputs:
         artifacts:

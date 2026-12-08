@@ -63,7 +63,7 @@ spec:
           - name: OMP_NUM_THREADS
             value: "1"
         source: |
-          {{- .Files.Get "scripts/i15-1-eiger-calibration.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-eiger-calibration/i15-1-eiger-calibration_main.py" | nindent 10 }}
 
       outputs:
         parameters:
@@ -102,7 +102,7 @@ spec:
           mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
         command: ["python"]
         source: |
-          {{- .Files.Get "scripts/i15-1-eiger-calibration-publish-calibration-image.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-eiger-calibration/i15-1-eiger-calibration_publish.py" | nindent 10 }}
 
       outputs:
         artifacts:

@@ -106,7 +106,7 @@ spec:
           mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
         command: ["python"]
         source: |
-          {{- .Files.Get "scripts/i15-1-process-pdfs.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-process-pdfs/i15-1-process-pdfs.py" | nindent 10 }}
 
       podSpecPatch: |
         containers:

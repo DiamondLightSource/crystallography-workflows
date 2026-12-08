@@ -57,7 +57,7 @@ spec:
           - name: OMP_NUM_THREADS
             value: "1"
         source: |
-          {{- .Files.Get "scripts/i15-1-plot-frames-sum-and-save-frames.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-plot-frames/i15-1-plot-frames_main.py" | nindent 10 }}
 
       outputs:
         parameters:
@@ -91,7 +91,7 @@ spec:
           mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
         command: ["python"]
         source: |
-          {{- .Files.Get "scripts/i15-1-plot-frames-plot-frame.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-plot-frames/i15-1-plot-frames_publish.py" | nindent 10 }}
 
 
       outputs:

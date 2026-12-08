@@ -51,7 +51,7 @@ spec:
           - name: OMP_NUM_THREADS
             value: "1"
         source: |
-          {{- .Files.Get "scripts/i15-1-test-streamlit.py" | nindent 10 }}
+          {{- .Files.Get "scripts/i15-1-test-streamlit/i15-1-test-streamlit.py" | nindent 10 }}
           
       podSpecPatch: |
         containers:
