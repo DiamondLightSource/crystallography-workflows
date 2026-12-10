@@ -10,6 +10,8 @@ metadata:
       This takes a NeXus filenumber and runs Eiger detector correction.
       Multi-point scans (e.g. blower temperature series) produce one pattern
       per data point: patterns.h5, point_NN_<T>C_{tth,q}.xy and point_* folders.
+      Data points with no beam are skipped (no point_* outputs) and the run
+      finishes with warnings; the run fails only if every point lacks beam.
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
 spec:
   entrypoint: workflow-entry
@@ -55,6 +57,20 @@ spec:
         value: "0.001"
       - name: saturation
         value: "1e7"
+      - name: min-beam-counts
+        value: "1e-3"
+      - name: max-repeat-spread
+        value: "0.03"
+      - name: max-bad-pixel-fraction
+        value: "0.05"
+      - name: pixel-gain-clip
+        value: "0.5"
+      - name: max-pixel-gain-sigma
+        value: ""
+      - name: max-large-gain-pixels
+        value: ""
+      - name: health-config
+        value: ""
       - name: polarization
         value: "0.95"
       - name: density
@@ -146,6 +162,20 @@ spec:
             value: "{{`{{workflow.parameters.angle-tolerance}}`}}"
           - name: EIGER_SATURATION
             value: "{{`{{workflow.parameters.saturation}}`}}"
+          - name: EIGER_MIN_BEAM_COUNTS
+            value: "{{`{{workflow.parameters.min-beam-counts}}`}}"
+          - name: EIGER_MAX_REPEAT_SPREAD
+            value: "{{`{{workflow.parameters.max-repeat-spread}}`}}"
+          - name: EIGER_MAX_BAD_PIXEL_FRACTION
+            value: "{{`{{workflow.parameters.max-bad-pixel-fraction}}`}}"
+          - name: EIGER_PIXEL_GAIN_CLIP
+            value: "{{`{{workflow.parameters.pixel-gain-clip}}`}}"
+          - name: EIGER_MAX_PIXEL_GAIN_SIGMA
+            value: "{{`{{workflow.parameters.max-pixel-gain-sigma}}`}}"
+          - name: EIGER_MAX_LARGE_GAIN_PIXELS
+            value: "{{`{{workflow.parameters.max-large-gain-pixels}}`}}"
+          - name: EIGER_HEALTH_CONFIG
+            value: "{{`{{workflow.parameters.health-config}}`}}"
           - name: EIGER_POLARIZATION
             value: "{{`{{workflow.parameters.polarization}}`}}"
           - name: EIGER_DENSITY
@@ -181,7 +211,8 @@ spec:
             archive:
               none: {}
           - name: eiger-correction-patterns
-            # Multi-point scans only: one NXentry per data point.
+            # Multi-point scans only: a 2D summary entry plus one NXentry per
+            # processed data point.
             path: /tmp/eiger-correction/patterns.h5
             optional: true
             archive:

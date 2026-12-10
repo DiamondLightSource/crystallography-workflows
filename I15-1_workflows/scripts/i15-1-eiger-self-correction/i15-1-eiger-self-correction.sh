@@ -26,6 +26,13 @@ set -- "$@" --two-theta-step-size "$EIGER_TWO_THETA_STEP_SIZE"
 if [ -n "$EIGER_Q_MAX" ]; then set -- "$@" --q-max "$EIGER_Q_MAX"; fi
 set -- "$@" --angle-tolerance "$EIGER_ANGLE_TOLERANCE"
 set -- "$@" --saturation "$EIGER_SATURATION"
+set -- "$@" --min-beam-counts "$EIGER_MIN_BEAM_COUNTS"
+set -- "$@" --max-repeat-spread "$EIGER_MAX_REPEAT_SPREAD"
+set -- "$@" --max-bad-pixel-fraction "$EIGER_MAX_BAD_PIXEL_FRACTION"
+set -- "$@" --pixel-gain-clip "$EIGER_PIXEL_GAIN_CLIP"
+if [ -n "$EIGER_MAX_PIXEL_GAIN_SIGMA" ]; then set -- "$@" --max-pixel-gain-sigma "$EIGER_MAX_PIXEL_GAIN_SIGMA"; fi
+if [ -n "$EIGER_MAX_LARGE_GAIN_PIXELS" ]; then set -- "$@" --max-large-gain-pixels "$EIGER_MAX_LARGE_GAIN_PIXELS"; fi
+if [ -n "$EIGER_HEALTH_CONFIG" ]; then set -- "$@" --health-config "$EIGER_HEALTH_CONFIG"; fi
 set -- "$@" --polarization "$EIGER_POLARIZATION"
 set -- "$@" --density "$EIGER_DENSITY"
 set -- "$@" --overlap-min-pixels "$EIGER_OVERLAP_MIN_PIXELS"
@@ -52,7 +59,9 @@ set -- "$@" --jpeg-dpi "$EIGER_JPEG_DPI"
   # Products linked from $latest_dir. A multi-point scan (e.g. a blower
   # temperature series) writes patterns.h5, one XY pair per data point
   # and one point_* directory (calibration + JPEGs) per data point
-  # instead of the single-point set.
+  # instead of the single-point set. Points skipped for having no beam
+  # get no point_* directory or XY files, so only processed points are
+  # linked; if every point lacks beam the run has already failed.
   common_products="report.json report.md run.log workflow-url.txt"
   if [ -f "$output_dir/patterns.h5" ]; then
     products="patterns.h5 $common_products"
