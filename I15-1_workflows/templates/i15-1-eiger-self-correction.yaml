@@ -10,6 +10,8 @@ metadata:
       This takes a NeXus filenumber and runs Eiger detector correction.
       Multi-point scans (e.g. blower temperature series) produce one pattern
       per data point: patterns.h5, point_NN_<T>C_{tth,q}.xy and point_* folders.
+      Data points with no beam are skipped (no point_* outputs) and the run
+      finishes with warnings; the run fails only if every point lacks beam.
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
 spec:
   entrypoint: workflow-entry
@@ -55,6 +57,20 @@ spec:
         value: "0.001"
       - name: saturation
         value: "1e7"
+      - name: min-beam-counts
+        value: "1e-3"
+      - name: max-repeat-spread
+        value: "0.03"
+      - name: max-bad-pixel-fraction
+        value: "0.05"
+      - name: pixel-gain-clip
+        value: "0.5"
+      - name: max-pixel-gain-sigma
+        value: ""
+      - name: max-large-gain-pixels
+        value: ""
+      - name: health-config
+        value: ""
       - name: polarization
         value: "0.95"
       - name: density
@@ -146,6 +162,20 @@ spec:
             value: "{{`{{workflow.parameters.angle-tolerance}}`}}"
           - name: EIGER_SATURATION
             value: "{{`{{workflow.parameters.saturation}}`}}"
+          - name: EIGER_MIN_BEAM_COUNTS
+            value: "{{`{{workflow.parameters.min-beam-counts}}`}}"
+          - name: EIGER_MAX_REPEAT_SPREAD
+            value: "{{`{{workflow.parameters.max-repeat-spread}}`}}"
+          - name: EIGER_MAX_BAD_PIXEL_FRACTION
+            value: "{{`{{workflow.parameters.max-bad-pixel-fraction}}`}}"
+          - name: EIGER_PIXEL_GAIN_CLIP
+            value: "{{`{{workflow.parameters.pixel-gain-clip}}`}}"
+          - name: EIGER_MAX_PIXEL_GAIN_SIGMA
+            value: "{{`{{workflow.parameters.max-pixel-gain-sigma}}`}}"
+          - name: EIGER_MAX_LARGE_GAIN_PIXELS
+            value: "{{`{{workflow.parameters.max-large-gain-pixels}}`}}"
+          - name: EIGER_HEALTH_CONFIG
+            value: "{{`{{workflow.parameters.health-config}}`}}"
           - name: EIGER_POLARIZATION
             value: "{{`{{workflow.parameters.polarization}}`}}"
           - name: EIGER_DENSITY
@@ -195,6 +225,13 @@ spec:
           if [ -n "$EIGER_Q_MAX" ]; then set -- "$@" --q-max "$EIGER_Q_MAX"; fi
           set -- "$@" --angle-tolerance "$EIGER_ANGLE_TOLERANCE"
           set -- "$@" --saturation "$EIGER_SATURATION"
+          set -- "$@" --min-beam-counts "$EIGER_MIN_BEAM_COUNTS"
+          set -- "$@" --max-repeat-spread "$EIGER_MAX_REPEAT_SPREAD"
+          set -- "$@" --max-bad-pixel-fraction "$EIGER_MAX_BAD_PIXEL_FRACTION"
+          set -- "$@" --pixel-gain-clip "$EIGER_PIXEL_GAIN_CLIP"
+          if [ -n "$EIGER_MAX_PIXEL_GAIN_SIGMA" ]; then set -- "$@" --max-pixel-gain-sigma "$EIGER_MAX_PIXEL_GAIN_SIGMA"; fi
+          if [ -n "$EIGER_MAX_LARGE_GAIN_PIXELS" ]; then set -- "$@" --max-large-gain-pixels "$EIGER_MAX_LARGE_GAIN_PIXELS"; fi
+          if [ -n "$EIGER_HEALTH_CONFIG" ]; then set -- "$@" --health-config "$EIGER_HEALTH_CONFIG"; fi
           set -- "$@" --polarization "$EIGER_POLARIZATION"
           set -- "$@" --density "$EIGER_DENSITY"
           set -- "$@" --overlap-min-pixels "$EIGER_OVERLAP_MIN_PIXELS"
@@ -221,7 +258,9 @@ spec:
             # Products linked from $latest_dir. A multi-point scan (e.g. a blower
             # temperature series) writes patterns.h5, one XY pair per data point
             # and one point_* directory (calibration + JPEGs) per data point
-            # instead of the single-point set.
+            # instead of the single-point set. Points skipped for having no beam
+            # get no point_* directory or XY files, so only processed points are
+            # linked; if every point lacks beam the run has already failed.
             common_products="report.json report.md run.log workflow-url.txt"
             if [ -f "$output_dir/patterns.h5" ]; then
               products="patterns.h5 $common_products"
@@ -296,7 +335,8 @@ spec:
             archive:
               none: {}
           - name: eiger-correction-patterns
-            # Multi-point scans only: one NXentry per data point.
+            # Multi-point scans only: a 2D summary entry plus one NXentry per
+            # processed data point.
             path: /tmp/eiger-correction/patterns.h5
             optional: true
             archive:
