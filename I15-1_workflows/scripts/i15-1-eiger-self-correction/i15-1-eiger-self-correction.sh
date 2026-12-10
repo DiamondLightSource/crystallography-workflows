@@ -1,3 +1,4 @@
+#!/bin/sh
 set -eu
 
 visit_dir="{{workflow.parameters.visitdir}}"

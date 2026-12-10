@@ -1,3 +1,4 @@
+#!/bin/bash
 python -m venv /tmp/venv
 /tmp/venv/bin/pip install -r /tmp/requirements.txt
 /tmp/venv/bin/python -m ipykernel install --prefix=/tmp/venv --name=venv
