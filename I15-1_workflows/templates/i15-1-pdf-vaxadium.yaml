@@ -1,0 +1,342 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterWorkflowTemplate
+metadata:
+  name: i15-1-pdf-vaxadium
+  labels:
+    workflows.diamond.ac.uk/science-group-crystallography: "true"
+  annotations:
+    workflows.argoproj.io/title: i15-1-pdf-vaxadium
+    workflows.argoproj.io/description: |
+      The vaxadium PDF backend: total scattering with simulated container,
+      multiple scattering and detector corrections, from a scan's
+      experiment.toml (i15-1-resolve-experiment) and the reduced pattern files
+      of its scans (i15-1-eiger-self-correction).
+      1. prepare: vaxadium.toml, and one g4diffsim macro per component
+         (vxdm-macros); macros already simulated are taken from the visit's
+         cache (processed/simulations/<key>/), keyed on the macro, the
+         g4diffsim image and the photon budget;
+      2. simulate: one seeded single-core g4diffsim batch per task;
+      3. merge: each component's batches into the cache;
+      4. process: vxdm-run, linked from processed/i15-1-N/pdf/vaxadium/latest.
+      The polarisation factor, energy and detector come from experiment.toml,
+      so the data, the simulations and the processing use the same values.
+      Leave experiment empty to use processed/i15-1-N/experiment.toml.
+    workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
+spec:
+  entrypoint: workflow-entry
+  arguments:
+    parameters:
+      - name: filenumber
+        value: "12345"
+      - name: visitdir
+        valueFrom:
+          configMapKeyRef:
+            name: sessionspaces
+            key: data_directory
+      - name: experiment
+        value: ""
+      # Placeholders until the photon budget is benchmarked (plan Phase 2)
+      - name: batches
+        value: "20"
+      - name: photons-per-batch
+        value: "1e6"
+      - name: qmax
+        value: "25.0"
+      - name: qmax-inst
+        value: "30.0"
+      - name: rmin
+        value: "1.0"
+      - name: rmax
+        value: "25.0"
+      - name: rstep
+        value: "0.025"
+      # Pinned per workflow release. The g4diffsim image is part of the
+      # simulation cache key, so a new image simulates afresh.
+      - name: vaxadium-image
+        value: "ghcr.io/diamondlightsource/vaxadium:latest"
+      - name: g4diffsim-image
+        value: "ghcr.io/diamondlightsource/g4diffsim:main"
+  volumes:
+  - name: session
+    hostPath:
+      path: "{{`{{ workflow.parameters.visitdir }}`}}"
+      type: Directory
+  templates:
+    # The whole backend, with every setting an input, so that an umbrella
+    # workflow can call it with templateRef (it needs a volume named session).
+    - name: pdf-vaxadium
+      inputs:
+        parameters:
+          - name: filenumber
+          - name: experiment
+            value: ""
+          - name: batches
+            value: "20"
+          - name: photons-per-batch
+            value: "1e6"
+          - name: qmax
+            value: "25.0"
+          - name: qmax-inst
+            value: "30.0"
+          - name: rmin
+            value: "1.0"
+          - name: rmax
+            value: "25.0"
+          - name: rstep
+            value: "0.025"
+          - name: vaxadium-image
+          - name: g4diffsim-image
+      dag:
+        tasks:
+        - name: prepare
+          template: prepare
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{inputs.parameters.filenumber}}`}}"
+            - name: experiment
+              value: "{{`{{inputs.parameters.experiment}}`}}"
+            - name: batches
+              value: "{{`{{inputs.parameters.batches}}`}}"
+            - name: photons-per-batch
+              value: "{{`{{inputs.parameters.photons-per-batch}}`}}"
+            - name: qmax
+              value: "{{`{{inputs.parameters.qmax}}`}}"
+            - name: qmax-inst
+              value: "{{`{{inputs.parameters.qmax-inst}}`}}"
+            - name: rmin
+              value: "{{`{{inputs.parameters.rmin}}`}}"
+            - name: rmax
+              value: "{{`{{inputs.parameters.rmax}}`}}"
+            - name: rstep
+              value: "{{`{{inputs.parameters.rstep}}`}}"
+            - name: vaxadium-image
+              value: "{{`{{inputs.parameters.vaxadium-image}}`}}"
+            - name: g4diffsim-image
+              value: "{{`{{inputs.parameters.g4diffsim-image}}`}}"
+
+        - name: simulate
+          template: simulate
+          depends: "prepare"
+          arguments:
+            parameters:
+            - name: label
+              value: "{{`{{item.label}}`}}"
+            - name: index
+              value: "{{`{{item.index}}`}}"
+            - name: macro
+              value: "{{`{{item.macro}}`}}"
+            - name: output
+              value: "{{`{{item.output}}`}}"
+            - name: seed
+              value: "{{`{{item.seed}}`}}"
+            - name: photons
+              value: "{{`{{inputs.parameters.photons-per-batch}}`}}"
+            - name: g4diffsim-image
+              value: "{{`{{inputs.parameters.g4diffsim-image}}`}}"
+          withParam: "{{`{{tasks.prepare.outputs.parameters.batches}}`}}"
+
+        - name: merge
+          template: merge
+          # an empty fan-out (everything cached) is skipped, not failed
+          depends: "simulate.Succeeded || simulate.Skipped"
+          arguments:
+            parameters:
+            - name: label
+              value: "{{`{{item.label}}`}}"
+            - name: key
+              value: "{{`{{item.key}}`}}"
+            - name: macro
+              value: "{{`{{item.macro}}`}}"
+            - name: batches
+              value: "{{`{{item.batches}}`}}"
+            - name: g4diffsim-image
+              value: "{{`{{inputs.parameters.g4diffsim-image}}`}}"
+          withParam: "{{`{{tasks.prepare.outputs.parameters.merges}}`}}"
+
+        - name: process
+          template: process
+          depends: "merge.Succeeded || merge.Skipped"
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{inputs.parameters.filenumber}}`}}"
+            - name: run-dir
+              value: "{{`{{tasks.prepare.outputs.parameters.run-dir}}`}}"
+            - name: vaxadium-image
+              value: "{{`{{inputs.parameters.vaxadium-image}}`}}"
+
+    - name: prepare
+      inputs:
+        parameters:
+          - name: filenumber
+          - name: experiment
+          - name: batches
+          - name: photons-per-batch
+          - name: qmax
+          - name: qmax-inst
+          - name: rmin
+          - name: rmax
+          - name: rstep
+          - name: vaxadium-image
+          # part of the simulation cache key
+          - name: g4diffsim-image
+      script:
+        image: "{{`{{inputs.parameters.vaxadium-image}}`}}"
+        command: ["python"]
+        volumeMounts:
+        - name: session
+          mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+        source: |
+          {{- .Files.Get "scripts/i15-1-pdf-vaxadium/prepare.py" | nindent 10 }}
+      outputs:
+        parameters:
+          - name: batches
+            valueFrom:
+              path: /tmp/batches.json
+          - name: merges
+            valueFrom:
+              path: /tmp/merges.json
+          - name: run-dir
+            valueFrom:
+              path: /tmp/run-dir
+      podSpecPatch: |
+        containers:
+        - name: main
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "1"
+              memory: 4Gi
+
+    - name: simulate
+      inputs:
+        parameters:
+          - name: label
+          - name: index
+          - name: macro
+          - name: output
+          - name: seed
+          - name: photons
+          - name: g4diffsim-image
+      container:
+        image: "{{`{{inputs.parameters.g4diffsim-image}}`}}"
+        # the image's entrypoint sets up Geant4 and runs g4diffsim's run.py
+        args:
+          - "-m"
+          - "{{`{{inputs.parameters.macro}}`}}"
+          - "-o"
+          - "{{`{{inputs.parameters.output}}`}}"
+          - "-p"
+          - "{{`{{inputs.parameters.photons}}`}}"
+          - "--seed"
+          - "{{`{{inputs.parameters.seed}}`}}"
+        volumeMounts:
+        - name: session
+          mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+      podSpecPatch: |
+        containers:
+        - name: main
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "1"
+              memory: 4Gi
+
+    - name: merge
+      inputs:
+        parameters:
+          - name: label
+          - name: key
+          - name: macro
+          - name: batches
+          - name: g4diffsim-image
+      script:
+        image: "{{`{{inputs.parameters.g4diffsim-image}}`}}"
+        command: ["sh"]
+        volumeMounts:
+        - name: session
+          mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+        source: |
+          {{- .Files.Get "scripts/i15-1-pdf-vaxadium/merge.sh" | nindent 10 }}
+      podSpecPatch: |
+        containers:
+        - name: main
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "1"
+              memory: 4Gi
+
+    - name: process
+      inputs:
+        parameters:
+          - name: filenumber
+          - name: run-dir
+          - name: vaxadium-image
+      script:
+        image: "{{`{{inputs.parameters.vaxadium-image}}`}}"
+        command: ["python"]
+        volumeMounts:
+        - name: session
+          mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+        source: |
+          {{- .Files.Get "scripts/i15-1-pdf-vaxadium/process.py" | nindent 10 }}
+      outputs:
+        artifacts:
+          - name: vaxadium-results
+            path: /tmp/results.nxs
+            optional: true
+            archive:
+              none: {}
+          - name: vaxadium-diagnostics
+            path: /tmp/results.diagnostics.json
+            optional: true
+            archive:
+              none: {}
+      podSpecPatch: |
+        containers:
+        - name: main
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+            limits:
+              cpu: "2"
+              memory: 16Gi
+
+    - name: workflow-entry
+      dag:
+        tasks:
+        - name: pdf-vaxadium
+          template: pdf-vaxadium
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{workflow.parameters.filenumber}}`}}"
+            - name: experiment
+              value: "{{`{{workflow.parameters.experiment}}`}}"
+            - name: batches
+              value: "{{`{{workflow.parameters.batches}}`}}"
+            - name: photons-per-batch
+              value: "{{`{{workflow.parameters.photons-per-batch}}`}}"
+            - name: qmax
+              value: "{{`{{workflow.parameters.qmax}}`}}"
+            - name: qmax-inst
+              value: "{{`{{workflow.parameters.qmax-inst}}`}}"
+            - name: rmin
+              value: "{{`{{workflow.parameters.rmin}}`}}"
+            - name: rmax
+              value: "{{`{{workflow.parameters.rmax}}`}}"
+            - name: rstep
+              value: "{{`{{workflow.parameters.rstep}}`}}"
+            - name: vaxadium-image
+              value: "{{`{{workflow.parameters.vaxadium-image}}`}}"
+            - name: g4diffsim-image
+              value: "{{`{{workflow.parameters.g4diffsim-image}}`}}"
