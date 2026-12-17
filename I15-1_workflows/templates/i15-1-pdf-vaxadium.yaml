@@ -55,7 +55,7 @@ spec:
       - name: vaxadium-image
         value: "ghcr.io/diamondlightsource/vaxadium:sha-11cd9f6"
       - name: g4diffsim-image
-        value: "ghcr.io/diamondlightsource/g4diffsim:main"
+        value: "ghcr.io/diamondlightsource/g4diffsim:0.1.0"
   volumes:
   - name: session
     hostPath:
