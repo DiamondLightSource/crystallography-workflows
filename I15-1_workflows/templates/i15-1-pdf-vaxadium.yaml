@@ -53,7 +53,7 @@ spec:
       # Pinned per workflow release. The g4diffsim image is part of the
       # simulation cache key, so a new image simulates afresh.
       - name: vaxadium-image
-        value: "ghcr.io/diamondlightsource/vaxadium:latest"
+        value: "ghcr.io/diamondlightsource/vaxadium:sha-11cd9f6"
       - name: g4diffsim-image
         value: "ghcr.io/diamondlightsource/g4diffsim:main"
   volumes:
