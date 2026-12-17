@@ -12,6 +12,11 @@ metadata:
       per data point: patterns.h5, point_NN_<T>C_{tth,q}.xy and point_* folders.
       Data points with no beam are skipped (no point_* outputs) and the run
       finishes with warnings; the run fails only if every point lacks beam.
+      reduced_pattern.h5 holds every processed pattern in the reduced pattern
+      contract, the file PDF backends (vaxadium, pdfgetx3, ...) read.
+      Leave polarization empty to use eiger-correction's default (0.95, the
+      I15-1 value at 76.69 keV), recorded as such in report.json; give it at
+      other energies.
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
 spec:
   entrypoint: workflow-entry
@@ -72,9 +77,13 @@ spec:
       - name: health-config
         value: ""
       - name: polarization
-        value: "0.95"
+        value: ""
       - name: density
-        value: "6.2"
+        value: ""
+      - name: max-wedge-asymmetry
+        value: "0.02"
+      - name: overlap-prior-sigma
+        value: "0.05"
       - name: overlap-min-pixels
         value: "100.0"
       - name: overlap-min-bins
@@ -118,7 +127,7 @@ spec:
         parameters:
           - name: filenumber
       script:
-        image: ghcr.io/diamondlightsource/eiger-correction:latest
+        image: ghcr.io/diamondlightsource/eiger-correction:0.4.0
         command: ["sh"]
         volumeMounts:
         - name: tmpdir
@@ -180,6 +189,10 @@ spec:
             value: "{{`{{workflow.parameters.polarization}}`}}"
           - name: EIGER_DENSITY
             value: "{{`{{workflow.parameters.density}}`}}"
+          - name: EIGER_MAX_WEDGE_ASYMMETRY
+            value: "{{`{{workflow.parameters.max-wedge-asymmetry}}`}}"
+          - name: EIGER_OVERLAP_PRIOR_SIGMA
+            value: "{{`{{workflow.parameters.overlap-prior-sigma}}`}}"
           - name: EIGER_OVERLAP_MIN_PIXELS
             value: "{{`{{workflow.parameters.overlap-min-pixels}}`}}"
           - name: EIGER_OVERLAP_MIN_BINS
@@ -214,6 +227,12 @@ spec:
             # Multi-point scans only: a 2D summary entry plus one NXentry per
             # processed data point.
             path: /tmp/eiger-correction/patterns.h5
+            optional: true
+            archive:
+              none: {}
+          - name: eiger-correction-reduced-pattern
+            # The reduced pattern contract: what PDF backends read.
+            path: /tmp/eiger-correction/reduced_pattern.h5
             optional: true
             archive:
               none: {}

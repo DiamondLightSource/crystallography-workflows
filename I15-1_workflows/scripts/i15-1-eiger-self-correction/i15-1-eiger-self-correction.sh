@@ -34,8 +34,11 @@ set -- "$@" --pixel-gain-clip "$EIGER_PIXEL_GAIN_CLIP"
 if [ -n "$EIGER_MAX_PIXEL_GAIN_SIGMA" ]; then set -- "$@" --max-pixel-gain-sigma "$EIGER_MAX_PIXEL_GAIN_SIGMA"; fi
 if [ -n "$EIGER_MAX_LARGE_GAIN_PIXELS" ]; then set -- "$@" --max-large-gain-pixels "$EIGER_MAX_LARGE_GAIN_PIXELS"; fi
 if [ -n "$EIGER_HEALTH_CONFIG" ]; then set -- "$@" --health-config "$EIGER_HEALTH_CONFIG"; fi
-set -- "$@" --polarization "$EIGER_POLARIZATION"
-set -- "$@" --density "$EIGER_DENSITY"
+# Empty: eiger-correction's own defaults (and it records where f came from)
+if [ -n "$EIGER_POLARIZATION" ]; then set -- "$@" --polarization "$EIGER_POLARIZATION"; fi
+if [ -n "$EIGER_DENSITY" ]; then set -- "$@" --density "$EIGER_DENSITY"; fi
+set -- "$@" --max-wedge-asymmetry "$EIGER_MAX_WEDGE_ASYMMETRY"
+set -- "$@" --overlap-prior-sigma "$EIGER_OVERLAP_PRIOR_SIGMA"
 set -- "$@" --overlap-min-pixels "$EIGER_OVERLAP_MIN_PIXELS"
 set -- "$@" --overlap-min-bins "$EIGER_OVERLAP_MIN_BINS"
 set -- "$@" --overlap-floor "$EIGER_OVERLAP_FLOOR"
@@ -63,7 +66,7 @@ set -- "$@" --jpeg-dpi "$EIGER_JPEG_DPI"
   # instead of the single-point set. Points skipped for having no beam
   # get no point_* directory or XY files, so only processed points are
   # linked; if every point lacks beam the run has already failed.
-  common_products="report.json report.md run.log workflow-url.txt"
+  common_products="reduced_pattern.h5 report.json report.md run.log workflow-url.txt"
   if [ -f "$output_dir/patterns.h5" ]; then
     products="patterns.h5 $common_products"
     required="patterns.h5 $common_products"
