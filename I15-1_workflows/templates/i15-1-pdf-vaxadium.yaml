@@ -35,7 +35,7 @@ spec:
             key: data_directory
       - name: experiment
         value: ""
-      # Placeholders until the photon budget is benchmarked (plan Phase 2)
+      # Starting default, not yet benchmarked: override per run as needed
       - name: batches
         value: "20"
       - name: photons-per-batch
