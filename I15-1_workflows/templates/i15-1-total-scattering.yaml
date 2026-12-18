@@ -1,0 +1,225 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterWorkflowTemplate
+metadata:
+  name: i15-1-total-scattering
+  labels:
+    workflows.diamond.ac.uk/science-group-crystallography: "true"
+  annotations:
+    workflows.argoproj.io/title: i15-1-total-scattering
+    workflows.argoproj.io/description: |
+      Total scattering from one sample scan, end to end:
+      1. scans: the sample, its Empty Capillary scan and its Air scan, from
+         the scan's metadata (i15-1-resolve-experiment --scans);
+      2. reduce: i15-1-eiger-self-correction on each of those not reduced
+         yet (all of them with force-reduction), in parallel;
+      3. resolve: check each reduction's report.json, then write
+         experiment.toml, linked from processed/i15-1-N/experiment.toml;
+      4. the PDF backends switched on, each in its own branch:
+         vaxadium (i15-1-pdf-vaxadium).
+      capillary and overrides (KEY=VALUE ..., e.g. sample.density=6.9) fill
+      in or correct the scan's metadata; see i15-1-resolve-experiment.
+      Reduction settings not listed here take i15-1-eiger-self-correction's
+      defaults: submit that template on its own to change them.
+    workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
+spec:
+  entrypoint: workflow-entry
+  arguments:
+    parameters:
+      - name: filenumber
+        value: "12345"
+      - name: visitdir
+        valueFrom:
+          configMapKeyRef:
+            name: sessionspaces
+            key: data_directory
+      - name: force-reduction
+        value: "false"
+        enum:
+          - "false"
+          - "true"
+      # reduction (i15-1-eiger-self-correction); empty: eiger-correction's defaults
+      - name: polarization
+        value: ""
+      - name: density
+        value: ""
+      # the experiment (i15-1-resolve-experiment)
+      - name: capillary
+        value: ""
+      - name: overrides
+        value: ""
+      # backends
+      - name: vaxadium
+        value: "true"
+        enum:
+          - "true"
+          - "false"
+      - name: batches
+        value: "20"
+      - name: photons-per-batch
+        value: "1e6"
+      - name: qmax
+        value: "25.0"
+      - name: qmax-inst
+        value: "30.0"
+      - name: rmin
+        value: "1.0"
+      - name: rmax
+        value: "25.0"
+      - name: rstep
+        value: "0.025"
+      # Pinned per workflow release. The vaxadium image also runs the scans
+      # and resolve steps, so it needs i15-1-resolve-experiment --scans.
+      - name: vaxadium-image
+        value: "ghcr.io/diamondlightsource/vaxadium:sha-11cd9f6"
+      - name: g4diffsim-image
+        value: "ghcr.io/diamondlightsource/g4diffsim:0.1.0"
+  volumes:
+  - name: session
+    hostPath:
+      path: "{{`{{ workflow.parameters.visitdir }}`}}"
+      type: Directory
+  - name: tmpdir
+    emptyDir: {}
+  templates:
+    - name: workflow-entry
+      dag:
+        tasks:
+        - name: scans
+          template: scans
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{workflow.parameters.filenumber}}`}}"
+            - name: force-reduction
+              value: "{{`{{workflow.parameters.force-reduction}}`}}"
+            - name: vaxadium-image
+              value: "{{`{{workflow.parameters.vaxadium-image}}`}}"
+
+        - name: reduce
+          depends: "scans"
+          templateRef:
+            name: i15-1-eiger-self-correction
+            template: i15-1-eiger-self-correction
+            clusterScope: true
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{item.filenumber}}`}}"
+            - name: polarization
+              value: "{{`{{workflow.parameters.polarization}}`}}"
+            - name: density
+              value: "{{`{{workflow.parameters.density}}`}}"
+          withParam: "{{`{{tasks.scans.outputs.parameters.to-reduce}}`}}"
+
+        - name: resolve
+          template: resolve
+          # nothing to reduce (all reduced before) skips the fan-out
+          depends: "reduce.Succeeded || reduce.Skipped"
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{workflow.parameters.filenumber}}`}}"
+            - name: capillary
+              value: "{{`{{workflow.parameters.capillary}}`}}"
+            - name: overrides
+              value: "{{`{{workflow.parameters.overrides}}`}}"
+            - name: vaxadium-image
+              value: "{{`{{workflow.parameters.vaxadium-image}}`}}"
+
+        - name: pdf-vaxadium
+          depends: "resolve"
+          when: "{{`{{workflow.parameters.vaxadium}}`}} == true"
+          templateRef:
+            name: i15-1-pdf-vaxadium
+            template: pdf-vaxadium
+            clusterScope: true
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{workflow.parameters.filenumber}}`}}"
+            - name: experiment
+              value: "{{`{{tasks.resolve.outputs.parameters.experiment}}`}}"
+            - name: batches
+              value: "{{`{{workflow.parameters.batches}}`}}"
+            - name: photons-per-batch
+              value: "{{`{{workflow.parameters.photons-per-batch}}`}}"
+            - name: qmax
+              value: "{{`{{workflow.parameters.qmax}}`}}"
+            - name: qmax-inst
+              value: "{{`{{workflow.parameters.qmax-inst}}`}}"
+            - name: rmin
+              value: "{{`{{workflow.parameters.rmin}}`}}"
+            - name: rmax
+              value: "{{`{{workflow.parameters.rmax}}`}}"
+            - name: rstep
+              value: "{{`{{workflow.parameters.rstep}}`}}"
+            - name: vaxadium-image
+              value: "{{`{{workflow.parameters.vaxadium-image}}`}}"
+            - name: g4diffsim-image
+              value: "{{`{{workflow.parameters.g4diffsim-image}}`}}"
+
+    - name: scans
+      inputs:
+        parameters:
+          - name: filenumber
+          - name: force-reduction
+          - name: vaxadium-image
+      script:
+        image: "{{`{{inputs.parameters.vaxadium-image}}`}}"
+        command: ["python"]
+        volumeMounts:
+        - name: session
+          mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+        source: |
+          {{- .Files.Get "scripts/i15-1-total-scattering/scans.py" | nindent 10 }}
+      outputs:
+        parameters:
+          - name: to-reduce
+            valueFrom:
+              path: /tmp/to-reduce.json
+      podSpecPatch: |
+        containers:
+        - name: main
+          resources:
+            requests:
+              cpu: "1"
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+
+    - name: resolve
+      inputs:
+        parameters:
+          - name: filenumber
+          - name: capillary
+          - name: overrides
+          - name: vaxadium-image
+      script:
+        image: "{{`{{inputs.parameters.vaxadium-image}}`}}"
+        command: ["python"]
+        env:
+          - name: CAPILLARY
+            value: "{{`{{inputs.parameters.capillary}}`}}"
+          - name: OVERRIDES
+            value: "{{`{{inputs.parameters.overrides}}`}}"
+        volumeMounts:
+        - name: session
+          mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+        source: |
+          {{- .Files.Get "scripts/i15-1-total-scattering/resolve.py" | nindent 10 }}
+      outputs:
+        parameters:
+          - name: experiment
+            valueFrom:
+              path: /tmp/experiment
+      podSpecPatch: |
+        containers:
+        - name: main
+          resources:
+            requests:
+              cpu: "1"
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
