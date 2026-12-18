@@ -131,7 +131,7 @@ spec:
         parameters:
           - name: filenumber
       script:
-        image: ghcr.io/diamondlightsource/eiger-correction:0.5.0
+        image: ghcr.io/diamondlightsource/eiger-correction:0.6.0
         command: ["sh"]
         volumeMounts:
         - name: tmpdir
