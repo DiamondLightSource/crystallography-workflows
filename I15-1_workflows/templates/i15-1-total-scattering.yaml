@@ -11,14 +11,22 @@ metadata:
       1. scans: the sample, its Empty Capillary scan and its Air scan, from
          the scan's metadata (i15-1-resolve-experiment --scans);
       2. reduce: i15-1-eiger-self-correction on each of those not reduced
-         yet (all of them with force-reduction), in parallel;
+         yet (all of them with force-reduction), in parallel. Whatever scans
+         are found are reduced, even if the PDF will not be possible;
       3. resolve: check each reduction's report.json, then write
-         experiment.toml, linked from processed/i15-1-N/experiment.toml;
+         experiment.toml, linked from
+         processed/i15-1-N/self-correction/experiment.toml;
       4. the PDF backends switched on, each in its own branch, so one
          failing does not stop the other: vaxadium (i15-1-pdf-vaxadium) and
          pdfgetx3 (i15-1-pdf-pdfgetx3, settings prefixed pdfgetx3-).
       capillary and overrides (KEY=VALUE ..., e.g. sample.density=6.9) fill
       in or correct the scan's metadata; see i15-1-resolve-experiment.
+      Given an experiment (a copy of an experiment.toml, edited), steps 1-3
+      do nothing and the backends use it as it is.
+      The layout follows the workflow: processed/i15-1-N/self-correction/
+      holds the reduction, its experiment.toml and pdf/<backend>/, each with
+      a latest link into this run's directory,
+      processed/workflows/i15-1-N/<workflow>/self-correction/.
       Reduction settings not listed here take i15-1-eiger-self-correction's
       defaults: submit that template on its own to change them.
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
@@ -43,7 +51,9 @@ spec:
         value: ""
       - name: density
         value: ""
-      # the experiment (i15-1-resolve-experiment)
+      # the experiment (i15-1-resolve-experiment), or one given instead
+      - name: experiment
+        value: ""
       - name: capillary
         value: ""
       - name: overrides
@@ -131,6 +141,8 @@ spec:
               value: "{{`{{workflow.parameters.filenumber}}`}}"
             - name: force-reduction
               value: "{{`{{workflow.parameters.force-reduction}}`}}"
+            - name: experiment
+              value: "{{`{{workflow.parameters.experiment}}`}}"
             - name: vaxadium-image
               value: "{{`{{workflow.parameters.vaxadium-image}}`}}"
 
@@ -158,6 +170,8 @@ spec:
             parameters:
             - name: filenumber
               value: "{{`{{workflow.parameters.filenumber}}`}}"
+            - name: experiment
+              value: "{{`{{workflow.parameters.experiment}}`}}"
             - name: capillary
               value: "{{`{{workflow.parameters.capillary}}`}}"
             - name: overrides
@@ -178,6 +192,8 @@ spec:
               value: "{{`{{workflow.parameters.filenumber}}`}}"
             - name: experiment
               value: "{{`{{tasks.resolve.outputs.parameters.experiment}}`}}"
+            - name: reduction
+              value: "self-correction"
             - name: batches
               value: "{{`{{workflow.parameters.batches}}`}}"
             - name: photons-per-batch
@@ -210,6 +226,8 @@ spec:
               value: "{{`{{workflow.parameters.filenumber}}`}}"
             - name: experiment
               value: "{{`{{tasks.resolve.outputs.parameters.experiment}}`}}"
+            - name: reduction
+              value: "self-correction"
             - name: qmaxinst
               value: "{{`{{workflow.parameters.pdfgetx3-qmaxinst}}`}}"
             - name: qmin
@@ -240,10 +258,14 @@ spec:
         parameters:
           - name: filenumber
           - name: force-reduction
+          - name: experiment
           - name: vaxadium-image
       script:
         image: "{{`{{inputs.parameters.vaxadium-image}}`}}"
         command: ["python"]
+        env:
+          - name: EXPERIMENT
+            value: "{{`{{inputs.parameters.experiment}}`}}"
         volumeMounts:
         - name: session
           mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
@@ -269,6 +291,7 @@ spec:
       inputs:
         parameters:
           - name: filenumber
+          - name: experiment
           - name: capillary
           - name: overrides
           - name: vaxadium-image
@@ -276,6 +299,8 @@ spec:
         image: "{{`{{inputs.parameters.vaxadium-image}}`}}"
         command: ["python"]
         env:
+          - name: EXPERIMENT
+            value: "{{`{{inputs.parameters.experiment}}`}}"
           - name: CAPILLARY
             value: "{{`{{inputs.parameters.capillary}}`}}"
           - name: OVERRIDES
