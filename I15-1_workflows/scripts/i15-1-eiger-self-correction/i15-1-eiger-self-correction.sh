@@ -5,8 +5,13 @@ visit_dir="{{workflow.parameters.visitdir}}"
 scan_name="i15-1-{{inputs.parameters.filenumber}}"
 workflow_name="{{workflow.name}}"
 scan_path="$visit_dir/$scan_name.nxs"
-output_dir="$visit_dir/processed/workflows/$scan_name/$workflow_name"
-latest_dir="$visit_dir/processed/$scan_name"
+# This run's results in its own directory, linked from processed/<scan>/
+# self-correction/: every processing method has a folder of its own there
+# (PDFs made from this reduction go in self-correction/pdf/<backend>/).
+method="self-correction"
+scan_dir="$visit_dir/processed/$scan_name"
+output_dir="$visit_dir/processed/workflows/$scan_name/$workflow_name/$method"
+latest_dir="$scan_dir/$method"
 latest_link="$latest_dir/latest"
 workflow_url="https://workflows.diamond.ac.uk/workflows/{{workflow.namespace}}/{{workflow.namespace}}:{{workflow.name}}:{{workflow.uid}}"
 
@@ -34,8 +39,11 @@ set -- "$@" --pixel-gain-clip "$EIGER_PIXEL_GAIN_CLIP"
 if [ -n "$EIGER_MAX_PIXEL_GAIN_SIGMA" ]; then set -- "$@" --max-pixel-gain-sigma "$EIGER_MAX_PIXEL_GAIN_SIGMA"; fi
 if [ -n "$EIGER_MAX_LARGE_GAIN_PIXELS" ]; then set -- "$@" --max-large-gain-pixels "$EIGER_MAX_LARGE_GAIN_PIXELS"; fi
 if [ -n "$EIGER_HEALTH_CONFIG" ]; then set -- "$@" --health-config "$EIGER_HEALTH_CONFIG"; fi
-set -- "$@" --polarization "$EIGER_POLARIZATION"
-set -- "$@" --density "$EIGER_DENSITY"
+# Empty: eiger-correction's own defaults (and it records where f came from)
+if [ -n "$EIGER_POLARIZATION" ]; then set -- "$@" --polarization "$EIGER_POLARIZATION"; fi
+if [ -n "$EIGER_DENSITY" ]; then set -- "$@" --density "$EIGER_DENSITY"; fi
+set -- "$@" --max-wedge-asymmetry "$EIGER_MAX_WEDGE_ASYMMETRY"
+set -- "$@" --overlap-prior-sigma "$EIGER_OVERLAP_PRIOR_SIGMA"
 set -- "$@" --overlap-min-pixels "$EIGER_OVERLAP_MIN_PIXELS"
 set -- "$@" --overlap-min-bins "$EIGER_OVERLAP_MIN_BINS"
 set -- "$@" --overlap-floor "$EIGER_OVERLAP_FLOOR"
@@ -63,7 +71,7 @@ set -- "$@" --jpeg-dpi "$EIGER_JPEG_DPI"
   # instead of the single-point set. Points skipped for having no beam
   # get no point_* directory or XY files, so only processed points are
   # linked; if every point lacks beam the run has already failed.
-  common_products="report.json report.md run.log workflow-url.txt"
+  common_products="reduced_pattern.h5 report.json report.md run.log workflow-url.txt"
   if [ -f "$output_dir/patterns.h5" ]; then
     products="patterns.h5 $common_products"
     required="patterns.h5 $common_products"
@@ -122,5 +130,25 @@ set -- "$@" --jpeg-dpi "$EIGER_JPEG_DPI"
   done
 
   next_latest="$latest_dir/.latest-$workflow_name-$$"
-  ln -s "../workflows/$scan_name/$workflow_name" "$next_latest"
+  ln -s "../../workflows/$scan_name/$workflow_name/$method" "$next_latest"
   mv -Tf -- "$next_latest" "$latest_link"
+
+  # What was made from the previous reduction is out of date: its experiment
+  # description and the PDF backends' latest links (the runs stay where they
+  # are, in processed/workflows/).
+  for link_path in "$latest_dir/experiment.toml" "$latest_dir"/pdf/*/latest; do
+    if [ -L "$link_path" ]; then
+      printf 'Unlinking, made from the previous reduction: %s\n' "$link_path"
+      rm -- "$link_path"
+    fi
+  done
+
+  # Links this template used to make in processed/<scan>/ itself, before
+  # each method had its own folder: they now point at an old run.
+  for link_path in "$scan_dir"/*; do
+    if [ -L "$link_path" ]; then
+      case "$(basename -- "$link_path"):$(readlink -- "$link_path")" in
+        latest:../workflows/*|*:latest/*) rm -- "$link_path" ;;
+      esac
+    fi
+  done
