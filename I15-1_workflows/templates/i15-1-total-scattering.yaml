@@ -66,8 +66,9 @@ spec:
           - "false"
       - name: batches
         value: "20"
+      # 20 x 1e7 per component: see i15-1-pdf-vaxadium
       - name: photons-per-batch
-        value: "1e6"
+        value: "1e7"
       - name: qmax
         value: "25.0"
       - name: qmax-inst
