@@ -1,0 +1,199 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterWorkflowTemplate
+metadata:
+  name: i15-1-pdf-pdfgetx3
+  labels:
+    workflows.diamond.ac.uk/science-group-crystallography: "true"
+  annotations:
+    workflows.argoproj.io/title: i15-1-pdf-pdfgetx3
+    workflows.argoproj.io/description: |
+      The pdfgetx3 PDF backend: each sample point of a scan's experiment.toml
+      (i15-1-resolve-experiment) to the containerised pdfgetx3 (pdfcurl),
+      from the reduced pattern files of its scans
+      (i15-1-eiger-self-correction).
+      For each point, sample - background (empty instrument) is sent as the
+      data and container - background (its container point, for a series)
+      as pdfgetx3's background file, scaled by bgscale. The composition is
+      the sample formula and the wavelength comes from the beam energy.
+      Results go to processed/workflows/i15-1-N/<workflow>/<reduction>/pdf/pdfgetx3/,
+      linked from processed/i15-1-N/<reduction>/pdf/pdfgetx3/latest.
+      Leave experiment empty to use processed/i15-1-N/<reduction>/experiment.toml;
+      reduction is the reduction the PDF is made from (self-correction).
+    workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
+    workflows.diamond.ac.uk/parameter-schema.publish: |
+      {
+        "type": "string",
+        "enum": ["false", "true"],
+        "default": "false",
+        "description": "Also publish the resulting curves (iq/sq/fq/gr) to xrpddatavis for live plotting, in addition to returning them from pdfcurl."
+      }
+    workflows.diamond.ac.uk/ui-schema: |
+      {
+        "type": "VerticalLayout",
+        "elements": [
+          { "type": "Control", "scope": "#/properties/filenumber" },
+          { "type": "Control", "scope": "#/properties/experiment" },
+          { "type": "Control", "scope": "#/properties/reduction" },
+          { "type": "Control", "scope": "#/properties/qmaxinst" },
+          { "type": "Control", "scope": "#/properties/qmin" },
+          { "type": "Control", "scope": "#/properties/qmax" },
+          { "type": "Control", "scope": "#/properties/rmin" },
+          { "type": "Control", "scope": "#/properties/rmax" },
+          { "type": "Control", "scope": "#/properties/rstep" },
+          { "type": "Control", "scope": "#/properties/rpoly" },
+          { "type": "Control", "scope": "#/properties/terminationfunctions" },
+          { "type": "Control", "scope": "#/properties/twothetazero" },
+          { "type": "Control", "scope": "#/properties/bgscale" },
+          { "type": "Control", "scope": "#/properties/publish" },
+          { "type": "Control", "scope": "#/properties/xrpd-toolbox-image" }
+        ]
+      }
+spec:
+  entrypoint: workflow-entry
+  arguments:
+    parameters:
+      - name: filenumber
+        value: "12345"
+      - name: visitdir
+        valueFrom:
+          configMapKeyRef:
+            name: sessionspaces
+            key: data_directory
+      - name: experiment
+        value: ""
+      # the reduction the PDF is made from: its folder in processed/i15-1-N/
+      - name: reduction
+        value: "self-correction"
+      # pdfgetx3 settings, defaults as in i15-1-process-pdfs
+      - name: qmaxinst
+        value: "50.0"
+      - name: qmin
+        value: "0.5"
+      - name: qmax
+        value: "50.0"
+      - name: rmin
+        value: "0.0"
+      - name: rmax
+        value: "20.0"
+      - name: rstep
+        value: "0.02"
+      - name: rpoly
+        value: "0.9"
+      - name: terminationfunctions
+        value: "None"
+        enum:
+          - "None"
+          - "lorch"
+          - "step"
+      - name: twothetazero
+        value: "0"
+      - name: bgscale
+        value: "1.0"
+      - name: publish
+        value: "false"
+      # Pinned per workflow release: needs Python >= 3.11 (tomllib), h5py and
+      # xrpd_toolbox.utils.pdfcurl
+      - name: xrpd-toolbox-image
+        value: "ghcr.io/diamondlightsource/xrpd-toolbox:v0.1.7.8"
+  volumes:
+  - name: session
+    hostPath:
+      path: "{{`{{ workflow.parameters.visitdir }}`}}"
+      type: Directory
+  templates:
+    # The whole backend, with every setting an input, so that an umbrella
+    # workflow can call it with templateRef (it needs a volume named session).
+    - name: pdf-pdfgetx3
+      inputs:
+        parameters:
+          - name: filenumber
+          - name: experiment
+            value: ""
+          - name: reduction
+            value: "self-correction"
+          - name: qmaxinst
+            value: "50.0"
+          - name: qmin
+            value: "0.5"
+          - name: qmax
+            value: "50.0"
+          - name: rmin
+            value: "0.0"
+          - name: rmax
+            value: "20.0"
+          - name: rstep
+            value: "0.02"
+          - name: rpoly
+            value: "0.9"
+          - name: terminationfunctions
+            value: "None"
+          - name: twothetazero
+            value: "0"
+          - name: bgscale
+            value: "1.0"
+          - name: publish
+            value: "false"
+          - name: xrpd-toolbox-image
+      script:
+        image: "{{`{{inputs.parameters.xrpd-toolbox-image}}`}}"
+        command: ["python"]
+        volumeMounts:
+        - name: session
+          mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+        source: |
+          {{- .Files.Get "scripts/i15-1-pdf-pdfgetx3/i15-1-pdf-pdfgetx3.py" | nindent 10 }}
+      outputs:
+        artifacts:
+          - name: pdfgetx3-summary
+            path: /tmp/pdfgetx3.json
+            optional: true
+            archive:
+              none: {}
+      podSpecPatch: |
+        containers:
+        - name: main
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "1"
+              memory: 4Gi
+
+    - name: workflow-entry
+      dag:
+        tasks:
+        - name: pdf-pdfgetx3
+          template: pdf-pdfgetx3
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{workflow.parameters.filenumber}}`}}"
+            - name: experiment
+              value: "{{`{{workflow.parameters.experiment}}`}}"
+            - name: reduction
+              value: "{{`{{workflow.parameters.reduction}}`}}"
+            - name: qmaxinst
+              value: "{{`{{workflow.parameters.qmaxinst}}`}}"
+            - name: qmin
+              value: "{{`{{workflow.parameters.qmin}}`}}"
+            - name: qmax
+              value: "{{`{{workflow.parameters.qmax}}`}}"
+            - name: rmin
+              value: "{{`{{workflow.parameters.rmin}}`}}"
+            - name: rmax
+              value: "{{`{{workflow.parameters.rmax}}`}}"
+            - name: rstep
+              value: "{{`{{workflow.parameters.rstep}}`}}"
+            - name: rpoly
+              value: "{{`{{workflow.parameters.rpoly}}`}}"
+            - name: terminationfunctions
+              value: "{{`{{workflow.parameters.terminationfunctions}}`}}"
+            - name: twothetazero
+              value: "{{`{{workflow.parameters.twothetazero}}`}}"
+            - name: bgscale
+              value: "{{`{{workflow.parameters.bgscale}}`}}"
+            - name: publish
+              value: "{{`{{workflow.parameters.publish}}`}}"
+            - name: xrpd-toolbox-image
+              value: "{{`{{workflow.parameters.xrpd-toolbox-image}}`}}"
