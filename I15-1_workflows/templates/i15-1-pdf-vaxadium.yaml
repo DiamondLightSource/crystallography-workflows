@@ -41,11 +41,13 @@ spec:
       # the reduction the PDF is made from: its folder in processed/i15-1-N/
       - name: reduction
         value: "self-correction"
-      # Starting default, not yet benchmarked: override per run as needed
+      # 20 x 1e7 photons per component (benchmark, 2026-12-18): simulation noise
+      # well below the largest other error in S(Q) for SiO2, CeO2 and W, about
+      # 0.3-0.4 CPU-h per component; revisit with real data
       - name: batches
         value: "20"
       - name: photons-per-batch
-        value: "1e6"
+        value: "1e7"
       - name: qmax
         value: "25.0"
       - name: qmax-inst
@@ -81,7 +83,7 @@ spec:
           - name: batches
             value: "20"
           - name: photons-per-batch
-            value: "1e6"
+            value: "1e7"
           - name: qmax
             value: "25.0"
           - name: qmax-inst
