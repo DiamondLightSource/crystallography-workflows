@@ -116,20 +116,94 @@ spec:
     hostPath:
       path: "{{`{{ workflow.parameters.visitdir }}`}}"
       type: Directory
-  volumeClaimTemplates:
-  - metadata:
-      name: tmpdir
-    spec:
-      accessModes: ["ReadWriteOnce"]
-      resources:
-        requests:
-          storage: 1Gi
-      storageClassName: netapp
+  - name: tmpdir
+    emptyDir: {}
   templates:
     - name: i15-1-eiger-self-correction
+      # Every setting is an input (defaults as below), so an umbrella workflow
+      # can call this with templateRef; it needs volumes named session and
+      # tmpdir and a visitdir workflow parameter.
       inputs:
         parameters:
           - name: filenumber
+          - name: geometry
+            value: ""
+          - name: detector
+            value: ""
+          - name: monitor
+            value: ""
+          - name: metadata
+            value: ""
+          - name: azimuth-low
+            value: "67.5"
+          - name: azimuth-high
+            value: "112.5"
+          - name: all-azimuths
+            value: "false"
+            enum:
+              - "false"
+              - "true"
+          - name: fit-q-low
+            value: "10.0"
+          - name: fit-q-high
+            value: "40.0"
+          - name: q-step-size
+            value: "0.025"
+          - name: iterations
+            value: "10"
+          - name: two-theta-step-size
+            value: "0.025"
+          - name: q-max
+            value: ""
+          - name: angle-tolerance
+            value: "0.001"
+          - name: saturation
+            value: "1e7"
+          - name: min-beam-counts
+            value: "1e-3"
+          - name: max-repeat-spread
+            value: "0.03"
+          - name: max-bad-pixel-fraction
+            value: "0.05"
+          - name: pixel-gain-clip
+            value: "0.5"
+          - name: max-pixel-gain-sigma
+            value: ""
+          - name: max-large-gain-pixels
+            value: ""
+          - name: health-config
+            value: ""
+          - name: polarization
+            value: ""
+          - name: density
+            value: ""
+          - name: max-wedge-asymmetry
+            value: "0.02"
+          - name: overlap-prior-sigma
+            value: "0.05"
+          - name: overlap-min-pixels
+            value: "100.0"
+          - name: overlap-min-bins
+            value: "20"
+          - name: overlap-floor
+            value: "0.003"
+          - name: validation
+            value: "holdout"
+            enum:
+              - "basic"
+              - "holdout"
+              - "full"
+          - name: raw-audit
+            value: "false"
+            enum:
+              - "false"
+              - "true"
+          - name: diagnostic-low
+            value: "30.0"
+          - name: diagnostic-high
+            value: "80.0"
+          - name: jpeg-dpi
+            value: "140"
       script:
         image: ghcr.io/diamondlightsource/eiger-correction:0.6.0
         command: ["sh"]
@@ -146,73 +220,73 @@ spec:
           - name: OMP_NUM_THREADS
             value: "1"
           - name: EIGER_GEOMETRY
-            value: "{{`{{workflow.parameters.geometry}}`}}"
+            value: "{{`{{inputs.parameters.geometry}}`}}"
           - name: EIGER_DETECTOR
-            value: "{{`{{workflow.parameters.detector}}`}}"
+            value: "{{`{{inputs.parameters.detector}}`}}"
           - name: EIGER_MONITOR
-            value: "{{`{{workflow.parameters.monitor}}`}}"
+            value: "{{`{{inputs.parameters.monitor}}`}}"
           - name: EIGER_METADATA
-            value: "{{`{{workflow.parameters.metadata}}`}}"
+            value: "{{`{{inputs.parameters.metadata}}`}}"
           - name: EIGER_AZIMUTH_LOW
-            value: "{{`{{workflow.parameters.azimuth-low}}`}}"
+            value: "{{`{{inputs.parameters.azimuth-low}}`}}"
           - name: EIGER_AZIMUTH_HIGH
-            value: "{{`{{workflow.parameters.azimuth-high}}`}}"
+            value: "{{`{{inputs.parameters.azimuth-high}}`}}"
           - name: EIGER_ALL_AZIMUTHS
-            value: "{{`{{workflow.parameters.all-azimuths}}`}}"
+            value: "{{`{{inputs.parameters.all-azimuths}}`}}"
           - name: EIGER_FIT_Q_LOW
-            value: "{{`{{workflow.parameters.fit-q-low}}`}}"
+            value: "{{`{{inputs.parameters.fit-q-low}}`}}"
           - name: EIGER_FIT_Q_HIGH
-            value: "{{`{{workflow.parameters.fit-q-high}}`}}"
+            value: "{{`{{inputs.parameters.fit-q-high}}`}}"
           - name: EIGER_Q_STEP_SIZE
-            value: "{{`{{workflow.parameters.q-step-size}}`}}"
+            value: "{{`{{inputs.parameters.q-step-size}}`}}"
           - name: EIGER_ITERATIONS
-            value: "{{`{{workflow.parameters.iterations}}`}}"
+            value: "{{`{{inputs.parameters.iterations}}`}}"
           - name: EIGER_TWO_THETA_STEP_SIZE
-            value: "{{`{{workflow.parameters.two-theta-step-size}}`}}"
+            value: "{{`{{inputs.parameters.two-theta-step-size}}`}}"
           - name: EIGER_Q_MAX
-            value: "{{`{{workflow.parameters.q-max}}`}}"
+            value: "{{`{{inputs.parameters.q-max}}`}}"
           - name: EIGER_ANGLE_TOLERANCE
-            value: "{{`{{workflow.parameters.angle-tolerance}}`}}"
+            value: "{{`{{inputs.parameters.angle-tolerance}}`}}"
           - name: EIGER_SATURATION
-            value: "{{`{{workflow.parameters.saturation}}`}}"
+            value: "{{`{{inputs.parameters.saturation}}`}}"
           - name: EIGER_MIN_BEAM_COUNTS
-            value: "{{`{{workflow.parameters.min-beam-counts}}`}}"
+            value: "{{`{{inputs.parameters.min-beam-counts}}`}}"
           - name: EIGER_MAX_REPEAT_SPREAD
-            value: "{{`{{workflow.parameters.max-repeat-spread}}`}}"
+            value: "{{`{{inputs.parameters.max-repeat-spread}}`}}"
           - name: EIGER_MAX_BAD_PIXEL_FRACTION
-            value: "{{`{{workflow.parameters.max-bad-pixel-fraction}}`}}"
+            value: "{{`{{inputs.parameters.max-bad-pixel-fraction}}`}}"
           - name: EIGER_PIXEL_GAIN_CLIP
-            value: "{{`{{workflow.parameters.pixel-gain-clip}}`}}"
+            value: "{{`{{inputs.parameters.pixel-gain-clip}}`}}"
           - name: EIGER_MAX_PIXEL_GAIN_SIGMA
-            value: "{{`{{workflow.parameters.max-pixel-gain-sigma}}`}}"
+            value: "{{`{{inputs.parameters.max-pixel-gain-sigma}}`}}"
           - name: EIGER_MAX_LARGE_GAIN_PIXELS
-            value: "{{`{{workflow.parameters.max-large-gain-pixels}}`}}"
+            value: "{{`{{inputs.parameters.max-large-gain-pixels}}`}}"
           - name: EIGER_HEALTH_CONFIG
-            value: "{{`{{workflow.parameters.health-config}}`}}"
+            value: "{{`{{inputs.parameters.health-config}}`}}"
           - name: EIGER_POLARIZATION
-            value: "{{`{{workflow.parameters.polarization}}`}}"
+            value: "{{`{{inputs.parameters.polarization}}`}}"
           - name: EIGER_DENSITY
-            value: "{{`{{workflow.parameters.density}}`}}"
+            value: "{{`{{inputs.parameters.density}}`}}"
           - name: EIGER_MAX_WEDGE_ASYMMETRY
-            value: "{{`{{workflow.parameters.max-wedge-asymmetry}}`}}"
+            value: "{{`{{inputs.parameters.max-wedge-asymmetry}}`}}"
           - name: EIGER_OVERLAP_PRIOR_SIGMA
-            value: "{{`{{workflow.parameters.overlap-prior-sigma}}`}}"
+            value: "{{`{{inputs.parameters.overlap-prior-sigma}}`}}"
           - name: EIGER_OVERLAP_MIN_PIXELS
-            value: "{{`{{workflow.parameters.overlap-min-pixels}}`}}"
+            value: "{{`{{inputs.parameters.overlap-min-pixels}}`}}"
           - name: EIGER_OVERLAP_MIN_BINS
-            value: "{{`{{workflow.parameters.overlap-min-bins}}`}}"
+            value: "{{`{{inputs.parameters.overlap-min-bins}}`}}"
           - name: EIGER_OVERLAP_FLOOR
-            value: "{{`{{workflow.parameters.overlap-floor}}`}}"
+            value: "{{`{{inputs.parameters.overlap-floor}}`}}"
           - name: EIGER_VALIDATION
-            value: "{{`{{workflow.parameters.validation}}`}}"
+            value: "{{`{{inputs.parameters.validation}}`}}"
           - name: EIGER_RAW_AUDIT
-            value: "{{`{{workflow.parameters.raw-audit}}`}}"
+            value: "{{`{{inputs.parameters.raw-audit}}`}}"
           - name: EIGER_DIAGNOSTIC_LOW
-            value: "{{`{{workflow.parameters.diagnostic-low}}`}}"
+            value: "{{`{{inputs.parameters.diagnostic-low}}`}}"
           - name: EIGER_DIAGNOSTIC_HIGH
-            value: "{{`{{workflow.parameters.diagnostic-high}}`}}"
+            value: "{{`{{inputs.parameters.diagnostic-high}}`}}"
           - name: EIGER_JPEG_DPI
-            value: "{{`{{workflow.parameters.jpeg-dpi}}`}}"
+            value: "{{`{{inputs.parameters.jpeg-dpi}}`}}"
         source: |
           {{- .Files.Get "scripts/i15-1-eiger-self-correction/i15-1-eiger-self-correction.sh" | nindent 10 }}
       outputs:
@@ -326,3 +400,71 @@ spec:
             parameters:
             - name: filenumber
               value: "{{`{{workflow.parameters.filenumber}}`}}"
+            - name: geometry
+              value: "{{`{{workflow.parameters.geometry}}`}}"
+            - name: detector
+              value: "{{`{{workflow.parameters.detector}}`}}"
+            - name: monitor
+              value: "{{`{{workflow.parameters.monitor}}`}}"
+            - name: metadata
+              value: "{{`{{workflow.parameters.metadata}}`}}"
+            - name: azimuth-low
+              value: "{{`{{workflow.parameters.azimuth-low}}`}}"
+            - name: azimuth-high
+              value: "{{`{{workflow.parameters.azimuth-high}}`}}"
+            - name: all-azimuths
+              value: "{{`{{workflow.parameters.all-azimuths}}`}}"
+            - name: fit-q-low
+              value: "{{`{{workflow.parameters.fit-q-low}}`}}"
+            - name: fit-q-high
+              value: "{{`{{workflow.parameters.fit-q-high}}`}}"
+            - name: q-step-size
+              value: "{{`{{workflow.parameters.q-step-size}}`}}"
+            - name: iterations
+              value: "{{`{{workflow.parameters.iterations}}`}}"
+            - name: two-theta-step-size
+              value: "{{`{{workflow.parameters.two-theta-step-size}}`}}"
+            - name: q-max
+              value: "{{`{{workflow.parameters.q-max}}`}}"
+            - name: angle-tolerance
+              value: "{{`{{workflow.parameters.angle-tolerance}}`}}"
+            - name: saturation
+              value: "{{`{{workflow.parameters.saturation}}`}}"
+            - name: min-beam-counts
+              value: "{{`{{workflow.parameters.min-beam-counts}}`}}"
+            - name: max-repeat-spread
+              value: "{{`{{workflow.parameters.max-repeat-spread}}`}}"
+            - name: max-bad-pixel-fraction
+              value: "{{`{{workflow.parameters.max-bad-pixel-fraction}}`}}"
+            - name: pixel-gain-clip
+              value: "{{`{{workflow.parameters.pixel-gain-clip}}`}}"
+            - name: max-pixel-gain-sigma
+              value: "{{`{{workflow.parameters.max-pixel-gain-sigma}}`}}"
+            - name: max-large-gain-pixels
+              value: "{{`{{workflow.parameters.max-large-gain-pixels}}`}}"
+            - name: health-config
+              value: "{{`{{workflow.parameters.health-config}}`}}"
+            - name: polarization
+              value: "{{`{{workflow.parameters.polarization}}`}}"
+            - name: density
+              value: "{{`{{workflow.parameters.density}}`}}"
+            - name: max-wedge-asymmetry
+              value: "{{`{{workflow.parameters.max-wedge-asymmetry}}`}}"
+            - name: overlap-prior-sigma
+              value: "{{`{{workflow.parameters.overlap-prior-sigma}}`}}"
+            - name: overlap-min-pixels
+              value: "{{`{{workflow.parameters.overlap-min-pixels}}`}}"
+            - name: overlap-min-bins
+              value: "{{`{{workflow.parameters.overlap-min-bins}}`}}"
+            - name: overlap-floor
+              value: "{{`{{workflow.parameters.overlap-floor}}`}}"
+            - name: validation
+              value: "{{`{{workflow.parameters.validation}}`}}"
+            - name: raw-audit
+              value: "{{`{{workflow.parameters.raw-audit}}`}}"
+            - name: diagnostic-low
+              value: "{{`{{workflow.parameters.diagnostic-low}}`}}"
+            - name: diagnostic-high
+              value: "{{`{{workflow.parameters.diagnostic-high}}`}}"
+            - name: jpeg-dpi
+              value: "{{`{{workflow.parameters.jpeg-dpi}}`}}"
