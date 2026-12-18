@@ -1,5 +1,5 @@
 """Run vaxadium on the prepared configuration with the cached simulations,
-then link the run from processed/<scan>/pdf/vaxadium/."""
+then link the run from processed/<scan>/<reduction>/pdf/vaxadium/."""
 
 import json
 import os
@@ -11,6 +11,7 @@ from pathlib import Path
 visit_dir = Path("{{workflow.parameters.visitdir}}")
 scan_name = "i15-1-{{inputs.parameters.filenumber}}"
 run_dir = Path("{{inputs.parameters.run-dir}}")
+reduction = "{{inputs.parameters.reduction}}"
 cache_dir = visit_dir / "processed" / "simulations"
 workflow_url = (
     "https://workflows.diamond.ac.uk/workflows/{{workflow.namespace}}/"
@@ -44,8 +45,8 @@ for name in ("results.nxs", "results.diagnostics.json"):
 if status != 0:
     sys.exit(status)
 
-# processed/<scan>/pdf/vaxadium/latest -> this run, replaced atomically
-latest_dir = visit_dir / "processed" / scan_name / "pdf" / "vaxadium"
+# processed/<scan>/<reduction>/pdf/vaxadium/latest -> this run, replaced atomically
+latest_dir = visit_dir / "processed" / scan_name / reduction / "pdf" / "vaxadium"
 latest_dir.mkdir(parents=True, exist_ok=True)
 latest = latest_dir / "latest"
 if latest.exists() and not latest.is_symlink():

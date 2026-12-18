@@ -17,10 +17,13 @@ metadata:
          g4diffsim image and the photon budget;
       2. simulate: one seeded single-core g4diffsim batch per task;
       3. merge: each component's batches into the cache;
-      4. process: vxdm-run, linked from processed/i15-1-N/pdf/vaxadium/latest.
+      4. process: vxdm-run, linked from
+         processed/i15-1-N/<reduction>/pdf/vaxadium/latest (runs in
+         processed/workflows/i15-1-N/<workflow>/<reduction>/pdf/vaxadium/).
       The polarisation factor, energy and detector come from experiment.toml,
       so the data, the simulations and the processing use the same values.
-      Leave experiment empty to use processed/i15-1-N/experiment.toml.
+      Leave experiment empty to use processed/i15-1-N/<reduction>/experiment.toml;
+      reduction is the reduction the PDF is made from (self-correction).
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
 spec:
   entrypoint: workflow-entry
@@ -35,6 +38,9 @@ spec:
             key: data_directory
       - name: experiment
         value: ""
+      # the reduction the PDF is made from: its folder in processed/i15-1-N/
+      - name: reduction
+        value: "self-correction"
       # Starting default, not yet benchmarked: override per run as needed
       - name: batches
         value: "20"
@@ -70,6 +76,8 @@ spec:
           - name: filenumber
           - name: experiment
             value: ""
+          - name: reduction
+            value: "self-correction"
           - name: batches
             value: "20"
           - name: photons-per-batch
@@ -96,6 +104,8 @@ spec:
               value: "{{`{{inputs.parameters.filenumber}}`}}"
             - name: experiment
               value: "{{`{{inputs.parameters.experiment}}`}}"
+            - name: reduction
+              value: "{{`{{inputs.parameters.reduction}}`}}"
             - name: batches
               value: "{{`{{inputs.parameters.batches}}`}}"
             - name: photons-per-batch
@@ -163,6 +173,8 @@ spec:
               value: "{{`{{inputs.parameters.filenumber}}`}}"
             - name: run-dir
               value: "{{`{{tasks.prepare.outputs.parameters.run-dir}}`}}"
+            - name: reduction
+              value: "{{`{{inputs.parameters.reduction}}`}}"
             - name: vaxadium-image
               value: "{{`{{inputs.parameters.vaxadium-image}}`}}"
 
@@ -171,6 +183,7 @@ spec:
         parameters:
           - name: filenumber
           - name: experiment
+          - name: reduction
           - name: batches
           - name: photons-per-batch
           - name: qmax
@@ -279,6 +292,7 @@ spec:
         parameters:
           - name: filenumber
           - name: run-dir
+          - name: reduction
           - name: vaxadium-image
       script:
         image: "{{`{{inputs.parameters.vaxadium-image}}`}}"
@@ -322,6 +336,8 @@ spec:
               value: "{{`{{workflow.parameters.filenumber}}`}}"
             - name: experiment
               value: "{{`{{workflow.parameters.experiment}}`}}"
+            - name: reduction
+              value: "{{`{{workflow.parameters.reduction}}`}}"
             - name: batches
               value: "{{`{{workflow.parameters.batches}}`}}"
             - name: photons-per-batch

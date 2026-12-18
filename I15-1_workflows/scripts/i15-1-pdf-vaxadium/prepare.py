@@ -26,6 +26,7 @@ from vaxadium.configurator import VxdmConfigurator
 visit_dir = Path("{{workflow.parameters.visitdir}}")
 scan_name = "i15-1-{{inputs.parameters.filenumber}}"
 experiment_arg = "{{inputs.parameters.experiment}}"
+reduction = "{{inputs.parameters.reduction}}"
 g4diffsim_image = "{{inputs.parameters.g4diffsim-image}}"
 batches = int("{{inputs.parameters.batches}}")
 photons_per_batch = int(float("{{inputs.parameters.photons-per-batch}}"))
@@ -37,25 +38,30 @@ settings = {
     "rstep": float("{{inputs.parameters.rstep}}"),
 }
 
+# under the reduction the PDF is made from: the workflow's shape
 run_dir = (
     visit_dir
     / "processed"
     / "workflows"
     / scan_name
     / "{{workflow.name}}"
+    / reduction
     / "pdf"
     / "vaxadium"
 )
 cache_dir = visit_dir / "processed" / "simulations"
 
+if not reduction or "/" in reduction or reduction.startswith("."):
+    sys.exit(f"reduction must be a folder name, not {reduction!r}")
 if batches < 1 or photons_per_batch < 1:
     sys.exit("batches and photons-per-batch must be at least 1")
 
-# experiment.toml: the resolver's (linked from processed/<scan>/) unless given
+# experiment.toml: the resolver's (linked from processed/<scan>/<reduction>/)
+# unless given
 experiment_path = (
     Path(experiment_arg)
     if experiment_arg
-    else visit_dir / "processed" / scan_name / "experiment.toml"
+    else visit_dir / "processed" / scan_name / reduction / "experiment.toml"
 )
 if not experiment_path.is_file():
     sys.exit(
