@@ -15,9 +15,10 @@ metadata:
       data and container - background (its container point, for a series)
       as pdfgetx3's background file, scaled by bgscale. The composition is
       the sample formula and the wavelength comes from the beam energy.
-      Results go to processed/workflows/i15-1-N/<workflow>/pdf/pdfgetx3/,
-      linked from processed/i15-1-N/pdf/pdfgetx3/latest.
-      Leave experiment empty to use processed/i15-1-N/experiment.toml.
+      Results go to processed/workflows/i15-1-N/<workflow>/<reduction>/pdf/pdfgetx3/,
+      linked from processed/i15-1-N/<reduction>/pdf/pdfgetx3/latest.
+      Leave experiment empty to use processed/i15-1-N/<reduction>/experiment.toml;
+      reduction is the reduction the PDF is made from (self-correction).
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
     workflows.diamond.ac.uk/parameter-schema.publish: |
       {
@@ -32,6 +33,7 @@ metadata:
         "elements": [
           { "type": "Control", "scope": "#/properties/filenumber" },
           { "type": "Control", "scope": "#/properties/experiment" },
+          { "type": "Control", "scope": "#/properties/reduction" },
           { "type": "Control", "scope": "#/properties/qmaxinst" },
           { "type": "Control", "scope": "#/properties/qmin" },
           { "type": "Control", "scope": "#/properties/qmax" },
@@ -59,6 +61,9 @@ spec:
             key: data_directory
       - name: experiment
         value: ""
+      # the reduction the PDF is made from: its folder in processed/i15-1-N/
+      - name: reduction
+        value: "self-correction"
       # pdfgetx3 settings, defaults as in i15-1-process-pdfs
       - name: qmaxinst
         value: "50.0"
@@ -104,6 +109,8 @@ spec:
           - name: filenumber
           - name: experiment
             value: ""
+          - name: reduction
+            value: "self-correction"
           - name: qmaxinst
             value: "50.0"
           - name: qmin
@@ -164,6 +171,8 @@ spec:
               value: "{{`{{workflow.parameters.filenumber}}`}}"
             - name: experiment
               value: "{{`{{workflow.parameters.experiment}}`}}"
+            - name: reduction
+              value: "{{`{{workflow.parameters.reduction}}`}}"
             - name: qmaxinst
               value: "{{`{{workflow.parameters.qmaxinst}}`}}"
             - name: qmin

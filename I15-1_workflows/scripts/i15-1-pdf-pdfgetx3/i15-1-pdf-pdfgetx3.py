@@ -18,7 +18,8 @@ background is pdfgetx3's backgroundfile.
 
 The composition is sample.formula and the wavelength comes from the beam
 energy. Writes pdfgetx3.json (inputs, settings and each response), links
-processed/<scan>/pdf/pdfgetx3/latest to the run when every point succeeded.
+processed/<scan>/<reduction>/pdf/pdfgetx3/latest to the run when every point
+succeeded.
 """
 
 import json
@@ -38,6 +39,7 @@ from xrpd_toolbox.utils.unit_conversion import beam_energy_to_wavelength
 visit_dir = Path("{{workflow.parameters.visitdir}}")
 scan_name = "i15-1-{{inputs.parameters.filenumber}}"
 experiment_arg = "{{inputs.parameters.experiment}}"
+reduction = "{{inputs.parameters.reduction}}"
 workflow_name = "{{workflow.name}}"
 workflow_url = (
     "https://workflows.diamond.ac.uk/workflows/{{workflow.namespace}}/"
@@ -63,8 +65,16 @@ settings = {
 DEFINITION = "i15-1-reduced-pattern"
 CONTRACT_MAJOR = "1"
 
+# under the reduction the PDF is made from: the workflow's shape
 run_dir = (
-    visit_dir / "processed" / "workflows" / scan_name / workflow_name / "pdf/pdfgetx3"
+    visit_dir
+    / "processed"
+    / "workflows"
+    / scan_name
+    / workflow_name
+    / reduction
+    / "pdf"
+    / "pdfgetx3"
 )
 
 
@@ -237,10 +247,12 @@ def write_xy(path: Path, two_theta: np.ndarray, intensity: np.ndarray):
 
 
 def main():
+    if not reduction or "/" in reduction or reduction.startswith("."):
+        fail(f"reduction must be a folder name, not {reduction!r}")
     experiment_path = (
         Path(experiment_arg)
         if experiment_arg
-        else visit_dir / "processed" / scan_name / "experiment.toml"
+        else visit_dir / "processed" / scan_name / reduction / "experiment.toml"
     )
     if not experiment_path.is_file():
         fail(
@@ -427,8 +439,9 @@ def summarise(response: PDFCurlResponse, stem: str) -> dict:
 
 
 def link_latest():
-    """processed/<scan>/pdf/pdfgetx3/latest -> this run, replaced atomically"""
-    latest_dir = visit_dir / "processed" / scan_name / "pdf" / "pdfgetx3"
+    """processed/<scan>/<reduction>/pdf/pdfgetx3/latest -> this run, replaced
+    atomically"""
+    latest_dir = visit_dir / "processed" / scan_name / reduction / "pdf" / "pdfgetx3"
     latest_dir.mkdir(parents=True, exist_ok=True)
     latest = latest_dir / "latest"
     if latest.exists() and not latest.is_symlink():
