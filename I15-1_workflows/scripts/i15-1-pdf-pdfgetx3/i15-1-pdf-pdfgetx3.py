@@ -31,6 +31,9 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+from xrpd_toolbox.core import XYEData
+from xrpd_toolbox.utils.pdfcurl import PDFCurlResponse, send_xy_to_pdfcurl
+from xrpd_toolbox.utils.unit_conversion import beam_energy_to_wavelength
 
 visit_dir = Path("{{workflow.parameters.visitdir}}")
 scan_name = "i15-1-{{inputs.parameters.filenumber}}"
@@ -59,8 +62,6 @@ settings = {
 
 DEFINITION = "i15-1-reduced-pattern"
 CONTRACT_MAJOR = "1"
-HC_KEV_ANGSTROM = 12.398419843320026
-KEV_PER_UNIT = {"eV": 1e-3, "keV": 1.0, "MeV": 1e3}
 
 run_dir = (
     visit_dir / "processed" / "workflows" / scan_name / workflow_name / "pdf/pdfgetx3"
@@ -117,9 +118,9 @@ def wavelength_of(experiment: dict) -> float:
     if beam.get("energy") is None:
         fail("the experiment has no beam.energy")
     units = beam.get("energy_units", "keV").strip()
-    if units not in KEV_PER_UNIT:
-        fail(f"beam.energy_units {units!r} is not one of {sorted(KEV_PER_UNIT)}")
-    return HC_KEV_ANGSTROM / (float(beam["energy"]) * KEV_PER_UNIT[units])
+    if units not in ("keV", "eV"):
+        fail(f"beam.energy_units {units!r} is not keV or eV")
+    return beam_energy_to_wavelength(float(beam["energy"]), unit=units)
 
 
 # ------------------------------------------ reduced patterns (contract 1.x)
@@ -225,14 +226,17 @@ def check_comparable(sample: dict, other: dict, what: str):
 
 
 def write_xy(path: Path, two_theta: np.ndarray, intensity: np.ndarray):
-    """2θ (deg) and intensity, as xrpd-toolbox writes its .xy files"""
-    np.savetxt(path, np.column_stack([two_theta, intensity]), fmt="%.8g")
+    """2θ (deg) and intensity, two columns as the .xy files pdfcurl was given
+    before. Not XYEData.save_to_xye: its fixed %.6f would cut monitor-normalised
+    intensities to a few digits, and its default error column, sqrt(y), is NaN
+    where a subtraction went negative."""
+    np.savetxt(path, np.column_stack([two_theta, intensity]), fmt="%.10g")
 
 
 # ------------------------------------------------------------------ main
 
 
-def main(send_xy_to_pdfcurl):
+def main():
     experiment_path = (
         Path(experiment_arg)
         if experiment_arg
@@ -366,13 +370,19 @@ def main(send_xy_to_pdfcurl):
             record["error"] = str(e)
             failed.append(label)
         else:
-            record["response"] = response
-            if isinstance(response, dict) and response.get("error"):
-                print(f"{label}: pdfcurl error: {response['error']}")
+            try:
+                parsed = PDFCurlResponse.model_validate(response)
+            except ValueError as e:
+                print(f"{label}: unexpected pdfcurl response: {e}")
+                record["response"] = response
                 failed.append(label)
             else:
-                write_results(response, stem)
-                print(f"{label}: done")
+                record["response"] = summarise(parsed, stem)
+                if parsed.error:
+                    print(f"{label}: pdfcurl error: {parsed.error}")
+                    failed.append(label)
+                else:
+                    print(f"{label}: done (complete: {parsed.complete})")
         points.append(record)
 
     manifest = {
@@ -394,16 +404,26 @@ def main(send_xy_to_pdfcurl):
     link_latest()
 
 
-def write_results(response, stem: str):
-    """Curves returned in the response (serialised XYEData) as <stem>.<type>"""
-    result = response.get("result") if isinstance(response, dict) else None
-    for kind, curve in (result or {}).items():
-        if isinstance(curve, dict) and "x" in curve and "y" in curve:
-            np.savetxt(
-                run_dir / f"{stem}.{kind}",
-                np.column_stack([curve["x"], curve["y"]]),
-                fmt="%.8g",
-            )
+def summarise(response: PDFCurlResponse, stem: str) -> dict:
+    """The response for pdfgetx3.json. Curves returned as data are written to
+    <stem>.<type> and recorded by path; curves returned as a path (the
+    service's own file) are recorded as they are."""
+    summary = response.model_dump(mode="json", exclude={"result"})
+    curves = {}
+    if response.result is not None:
+        for kind in ("iq", "sq", "fq", "gr"):
+            curve = getattr(response.result, kind)
+            if isinstance(curve, XYEData):
+                path = run_dir / f"{stem}.{kind}"
+                columns = [curve.x, curve.y]
+                if curve.e is not None:
+                    columns.append(curve.e)
+                np.savetxt(path, np.column_stack(columns), fmt="%.10g")
+                curves[kind] = str(path)
+            elif curve is not None:
+                curves[kind] = curve
+    summary["result"] = curves
+    return summary
 
 
 def link_latest():
@@ -420,6 +440,4 @@ def link_latest():
 
 
 if __name__ == "__main__":
-    from xrpd_toolbox.utils.pdfcurl import send_xy_to_pdfcurl
-
-    main(send_xy_to_pdfcurl)
+    main()
