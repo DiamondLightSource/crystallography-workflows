@@ -117,7 +117,7 @@ spec:
       # Pinned per workflow release. The vaxadium image also runs the scans
       # and resolve steps, so it needs i15-1-resolve-experiment --scans.
       - name: vaxadium-image
-        value: "ghcr.io/diamondlightsource/vaxadium:sha-9e781f0"
+        value: "ghcr.io/diamondlightsource/vaxadium:sha-d848448"
       - name: g4diffsim-image
         value: "ghcr.io/diamondlightsource/g4diffsim:0.1.0"
       - name: xrpd-toolbox-image
