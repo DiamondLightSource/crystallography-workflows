@@ -5,8 +5,13 @@ visit_dir="{{workflow.parameters.visitdir}}"
 scan_name="i15-1-{{inputs.parameters.filenumber}}"
 workflow_name="{{workflow.name}}"
 scan_path="$visit_dir/$scan_name.nxs"
-output_dir="$visit_dir/processed/workflows/$scan_name/$workflow_name"
-latest_dir="$visit_dir/processed/$scan_name"
+# This run's results in its own directory, linked from processed/<scan>/
+# self-correction/: every processing method has a folder of its own there
+# (PDFs made from this reduction go in self-correction/pdf/<backend>/).
+method="self-correction"
+scan_dir="$visit_dir/processed/$scan_name"
+output_dir="$visit_dir/processed/workflows/$scan_name/$workflow_name/$method"
+latest_dir="$scan_dir/$method"
 latest_link="$latest_dir/latest"
 workflow_url="https://workflows.diamond.ac.uk/workflows/{{workflow.namespace}}/{{workflow.namespace}}:{{workflow.name}}:{{workflow.uid}}"
 
@@ -125,5 +130,25 @@ set -- "$@" --jpeg-dpi "$EIGER_JPEG_DPI"
   done
 
   next_latest="$latest_dir/.latest-$workflow_name-$$"
-  ln -s "../workflows/$scan_name/$workflow_name" "$next_latest"
+  ln -s "../../workflows/$scan_name/$workflow_name/$method" "$next_latest"
   mv -Tf -- "$next_latest" "$latest_link"
+
+  # What was made from the previous reduction is out of date: its experiment
+  # description and the PDF backends' latest links (the runs stay where they
+  # are, in processed/workflows/).
+  for link_path in "$latest_dir/experiment.toml" "$latest_dir"/pdf/*/latest; do
+    if [ -L "$link_path" ]; then
+      printf 'Unlinking, made from the previous reduction: %s\n' "$link_path"
+      rm -- "$link_path"
+    fi
+  done
+
+  # Links this template used to make in processed/<scan>/ itself, before
+  # each method had its own folder: they now point at an old run.
+  for link_path in "$scan_dir"/*; do
+    if [ -L "$link_path" ]; then
+      case "$(basename -- "$link_path"):$(readlink -- "$link_path")" in
+        latest:../workflows/*|*:latest/*) rm -- "$link_path" ;;
+      esac
+    fi
+  done

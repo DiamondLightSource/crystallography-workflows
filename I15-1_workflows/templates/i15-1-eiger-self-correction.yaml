@@ -17,6 +17,10 @@ metadata:
       Leave polarization empty to use eiger-correction's default (0.95, the
       I15-1 value at 76.69 keV), recorded as such in report.json; give it at
       other energies.
+      Each run writes to processed/workflows/i15-1-N/<workflow>/self-correction/;
+      processed/i15-1-N/self-correction/latest links to the latest successful
+      run, with links to its products beside it. A new reduction unlinks the
+      experiment.toml and pdf/*/latest made from the previous one.
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/crystallography-workflows"
 spec:
   entrypoint: workflow-entry
