@@ -14,8 +14,9 @@ metadata:
          yet (all of them with force-reduction), in parallel;
       3. resolve: check each reduction's report.json, then write
          experiment.toml, linked from processed/i15-1-N/experiment.toml;
-      4. the PDF backends switched on, each in its own branch:
-         vaxadium (i15-1-pdf-vaxadium).
+      4. the PDF backends switched on, each in its own branch, so one
+         failing does not stop the other: vaxadium (i15-1-pdf-vaxadium) and
+         pdfgetx3 (i15-1-pdf-pdfgetx3, settings prefixed pdfgetx3-).
       capillary and overrides (KEY=VALUE ..., e.g. sample.density=6.9) fill
       in or correct the scan's metadata; see i15-1-resolve-experiment.
       Reduction settings not listed here take i15-1-eiger-self-correction's
@@ -67,12 +68,50 @@ spec:
         value: "25.0"
       - name: rstep
         value: "0.025"
+      - name: pdfgetx3
+        value: "true"
+        enum:
+          - "true"
+          - "false"
+      # pdfgetx3 settings: i15-1-pdf-pdfgetx3's, prefixed (vaxadium has its own
+      # qmax, rmin, rmax and rstep above)
+      - name: pdfgetx3-qmaxinst
+        value: "50.0"
+      - name: pdfgetx3-qmin
+        value: "0.5"
+      - name: pdfgetx3-qmax
+        value: "50.0"
+      - name: pdfgetx3-rmin
+        value: "0.0"
+      - name: pdfgetx3-rmax
+        value: "20.0"
+      - name: pdfgetx3-rstep
+        value: "0.02"
+      - name: pdfgetx3-rpoly
+        value: "0.9"
+      - name: pdfgetx3-terminationfunctions
+        value: "None"
+        enum:
+          - "None"
+          - "lorch"
+          - "step"
+      - name: pdfgetx3-twothetazero
+        value: "0"
+      - name: pdfgetx3-bgscale
+        value: "1.0"
+      - name: pdfgetx3-publish
+        value: "false"
+        enum:
+          - "false"
+          - "true"
       # Pinned per workflow release. The vaxadium image also runs the scans
       # and resolve steps, so it needs i15-1-resolve-experiment --scans.
       - name: vaxadium-image
         value: "ghcr.io/diamondlightsource/vaxadium:sha-11cd9f6"
       - name: g4diffsim-image
         value: "ghcr.io/diamondlightsource/g4diffsim:0.1.0"
+      - name: xrpd-toolbox-image
+        value: "ghcr.io/diamondlightsource/xrpd-toolbox:v0.1.7.8"
   volumes:
   - name: session
     hostPath:
@@ -157,6 +196,44 @@ spec:
               value: "{{`{{workflow.parameters.vaxadium-image}}`}}"
             - name: g4diffsim-image
               value: "{{`{{workflow.parameters.g4diffsim-image}}`}}"
+
+        - name: pdf-pdfgetx3
+          depends: "resolve"
+          when: "{{`{{workflow.parameters.pdfgetx3}}`}} == true"
+          templateRef:
+            name: i15-1-pdf-pdfgetx3
+            template: pdf-pdfgetx3
+            clusterScope: true
+          arguments:
+            parameters:
+            - name: filenumber
+              value: "{{`{{workflow.parameters.filenumber}}`}}"
+            - name: experiment
+              value: "{{`{{tasks.resolve.outputs.parameters.experiment}}`}}"
+            - name: qmaxinst
+              value: "{{`{{workflow.parameters.pdfgetx3-qmaxinst}}`}}"
+            - name: qmin
+              value: "{{`{{workflow.parameters.pdfgetx3-qmin}}`}}"
+            - name: qmax
+              value: "{{`{{workflow.parameters.pdfgetx3-qmax}}`}}"
+            - name: rmin
+              value: "{{`{{workflow.parameters.pdfgetx3-rmin}}`}}"
+            - name: rmax
+              value: "{{`{{workflow.parameters.pdfgetx3-rmax}}`}}"
+            - name: rstep
+              value: "{{`{{workflow.parameters.pdfgetx3-rstep}}`}}"
+            - name: rpoly
+              value: "{{`{{workflow.parameters.pdfgetx3-rpoly}}`}}"
+            - name: terminationfunctions
+              value: "{{`{{workflow.parameters.pdfgetx3-terminationfunctions}}`}}"
+            - name: twothetazero
+              value: "{{`{{workflow.parameters.pdfgetx3-twothetazero}}`}}"
+            - name: bgscale
+              value: "{{`{{workflow.parameters.pdfgetx3-bgscale}}`}}"
+            - name: publish
+              value: "{{`{{workflow.parameters.pdfgetx3-publish}}`}}"
+            - name: xrpd-toolbox-image
+              value: "{{`{{workflow.parameters.xrpd-toolbox-image}}`}}"
 
     - name: scans
       inputs:
